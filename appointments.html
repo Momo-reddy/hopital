@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Appointments | MediCare Clinic{% endblock %}
+
+{% block content %}
+<section class="content-card wide">
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow dark">Schedule</p>
+            <h1>Appointments</h1>
+            <p>Review upcoming bookings and keep the clinic schedule accurate.</p>
+        </div>
+        <a class="button-link" href="{{ url_for('appointment') }}">New appointment</a>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            {% for message in messages %}
+                <div class="success">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% if appointments %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Patient</th>
+                    <th scope="col">Doctor</th>
+                    <th scope="col">Specialisation</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appointment in appointments %}
+                <tr>
+                    <td class="id-cell">#{{ appointment.appointment_id }}</td>
+                    <td><strong>{{ appointment.patient_name }}</strong></td>
+                    <td>{{ appointment.doctor_name }}</td>
+                    <td>{{ appointment.specialization }}</td>
+                    <td>{{ appointment.appointment_date }}</td>
+                    <td>{{ appointment.appointment_time }}</td>
+                    <td>
+                        <form class="cancel-form" method="POST" action="{{ url_for('cancel_appointment', appointment_id=appointment.appointment_id) }}">
+                            <button class="cancel" type="submit">Cancel</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <strong>No appointments scheduled</strong>
+        When a patient is booked, the appointment will appear here.
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

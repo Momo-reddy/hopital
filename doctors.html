@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Doctors | MediCare Clinic{% endblock %}
+
+{% block content %}
+<section class="content-card wide">
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow dark">Clinical team</p>
+            <h1>Find a doctor</h1>
+            <p>Browse our available specialists and their contact details before making a booking.</p>
+        </div>
+        <a class="button-link" href="{{ url_for('appointment') }}">Book appointment</a>
+    </div>
+
+    {% if doctors %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Doctor</th>
+                    <th scope="col">Specialisation</th>
+                    <th scope="col">Phone</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for doctor in doctors %}
+                <tr>
+                    <td class="id-cell">#{{ doctor.doctor_id }}</td>
+                    <td><strong>{{ doctor.name }}</strong></td>
+                    <td>{{ doctor.specialization }}</td>
+                    <td>{{ doctor.phone }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <strong>No doctors available yet</strong>
+        Add doctor records in the database, then return to this page.
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Search Patients | MediCare Clinic{% endblock %}
+
+{% block content %}
+<section class="content-card wide">
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow dark">Patient records</p>
+            <h1>Find a patient</h1>
+            <p>Search by full or partial name to find a registered patient quickly.</p>
+        </div>
+    </div>
+
+    <form method="POST" class="form-grid">
+        <div class="field">
+            <label for="name">Patient name</label>
+            <input id="name" type="text" name="name" placeholder="Start typing a name" required>
+        </div>
+        <div class="form-actions">
+            <button type="submit">Search records</button>
+        </div>
+    </form>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="{{ 'warning' if category == 'warning' else 'success' }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% if searched %}
+        <h2 class="result-heading">Search results <span class="result-count">{{ patients|length }}</span></h2>
+        {% if patients %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Age</th>
+                        <th scope="col">Gender</th>
+                        <th scope="col">Phone</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for patient in patients %}
+                    <tr>
+                        <td class="id-cell">#{{ patient.patient_id }}</td>
+                        <td><strong>{{ patient.name }}</strong></td>
+                        <td>{{ patient.age }}</td>
+                        <td>{{ patient.gender }}</td>
+                        <td>{{ patient.phone }}</td>
+                        <td>
+                            <form class="cancel-form" method="POST" action="{{ url_for('delete_patient', patient_id=patient.patient_id) }}" onsubmit="return confirm('Delete this patient record? This cannot be undone.');">
+                                <button class="cancel" type="submit">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <strong>No matching patient found</strong>
+            Try searching with part of the patient’s name.
+        </div>
+        {% endif %}
+    {% endif %}
+</section>
+{% endblock %}

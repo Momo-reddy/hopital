@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Book Appointment | MediCare Clinic{% endblock %}
+
+{% block content %}
+<section class="content-card">
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow dark">Appointments</p>
+            <h1>Book an appointment</h1>
+            <p>Select a registered patient, specialist, and preferred appointment time.</p>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            {% for message in messages %}
+                <div class="success">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% if not patients %}
+        <div class="warning">No patients have been registered yet. Create a patient record before booking an appointment.</div>
+        <a class="button-link" href="{{ url_for('register') }}">Register a patient</a>
+    {% else %}
+        <form method="POST" class="form-grid">
+            <div class="field full-width">
+                <label for="patient_id">Patient</label>
+                <select id="patient_id" name="patient_id" required>
+                    <option value="">Choose a patient</option>
+                    {% for patient in patients %}
+                        <option value="{{ patient.patient_id }}">{{ patient.name }} &middot; Patient #{{ patient.patient_id }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field full-width">
+                <label for="doctor_id">Doctor</label>
+                <select id="doctor_id" name="doctor_id" required>
+                    <option value="">Choose a specialist</option>
+                    {% for doctor in doctors %}
+                        <option value="{{ doctor.doctor_id }}">{{ doctor.name }} &middot; {{ doctor.specialization }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="date">Appointment date</label>
+                <input id="date" type="date" name="date" required>
+            </div>
+            <div class="field">
+                <label for="time">Appointment time</label>
+                <input id="time" type="time" name="time" required>
+            </div>
+            <div class="form-actions">
+                <button type="submit">Confirm appointment</button>
+                <p class="form-note">You can view or cancel bookings from the appointments page.</p>
+            </div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

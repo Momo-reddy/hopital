@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Register Patient | MediCare Clinic{% endblock %}
+
+{% block content %}
+<section class="content-card">
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow dark">Patient records</p>
+            <h1>Register a patient</h1>
+            <p>Add the details below to create a patient record before booking an appointment.</p>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            {% for message in messages %}
+                <div class="success">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST" class="form-grid">
+        <div class="field full-width">
+            <label for="name">Full name</label>
+            <input id="name" type="text" name="name" placeholder="e.g. Asha Sharma" required>
+        </div>
+        <div class="field">
+            <label for="age">Age</label>
+            <input id="age" type="number" name="age" min="1" max="120" placeholder="e.g. 28" required>
+        </div>
+        <div class="field">
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender" required>
+                <option value="">Select an option</option>
+                <option>Male</option>
+                <option>Female</option>
+                <option>Other</option>
+            </select>
+        </div>
+        <div class="field full-width">
+            <label for="phone">Phone number</label>
+            <input id="phone" type="tel" name="phone" maxlength="15" placeholder="e.g. 98765 43210" required>
+        </div>
+        <div class="form-actions">
+            <button type="submit">Create patient record</button>
+            <p class="form-note">All fields are required to continue.</p>
+        </div>
+    </form>
+</section>
+{% endblock %}

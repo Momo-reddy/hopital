@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f766e">
+    <title>{% block title %}MediCare Clinic{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <nav class="nav-shell" aria-label="Main navigation">
+            <a class="brand" href="{{ url_for('index') }}" aria-label="MediCare Clinic home">
+                <span class="brand-mark" aria-hidden="true">+</span>
+                <span>
+                    <strong>MediCare</strong>
+                    <small>Clinic Portal</small>
+                </span>
+            </a>
+
+            <div class="site-nav">
+                <a class="{{ 'active' if request.path == '/' else '' }}" href="{{ url_for('index') }}">Home</a>
+                <a class="{{ 'active' if request.path == '/register' else '' }}" href="{{ url_for('register') }}">Patients</a>
+                <a class="{{ 'active' if request.path == '/doctors' else '' }}" href="{{ url_for('doctors') }}">Doctors</a>
+                <a class="{{ 'active' if request.path == '/appointments' else '' }}" href="{{ url_for('appointments') }}">Appointments</a>
+                <a class="{{ 'active' if request.path == '/search' else '' }}" href="{{ url_for('search') }}">Search</a>
+            </div>
+
+            <a class="nav-cta" href="{{ url_for('appointment') }}">Book appointment</a>
+        </nav>
+    </header>
+
+    <main class="page-main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <p><strong>MediCare Clinic</strong> &middot; Patient appointment portal</p>
+        <p>Care made simple, from booking to follow-up.</p>
+    </footer>
+</body>
+</html>

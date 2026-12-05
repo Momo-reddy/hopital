@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}MediCare Clinic | Home{% endblock %}
+
+{% block content %}
+<section class="home-hero">
+    <div class="hero-copy">
+        <p class="eyebrow">Your care, organised</p>
+        <h1>Healthcare appointments, <span>made human.</span></h1>
+        <p class="hero-summary">Register patients, find the right specialist, and manage every appointment in one calm, simple space.</p>
+        <div class="hero-actions">
+            <a class="button-link" href="{{ url_for('appointment') }}">Book an appointment</a>
+            <a class="text-link" href="{{ url_for('doctors') }}">Meet our doctors &rarr;</a>
+        </div>
+    </div>
+
+    <aside class="hero-panel" aria-label="Appointment process">
+        <p class="panel-label">A simple process</p>
+        <h2>From patient to appointment</h2>
+        <ol class="timeline">
+            <li><span class="step-number">1</span><span>Register a patient securely</span></li>
+            <li><span class="step-number">2</span><span>Choose a specialist and time</span></li>
+            <li><span class="step-number">3</span><span>Review or manage the booking</span></li>
+        </ol>
+    </aside>
+</section>
+
+<section aria-labelledby="quick-actions-heading">
+    <div class="section-intro">
+        <div>
+            <p class="eyebrow dark">Quick actions</p>
+            <h2 id="quick-actions-heading">Everything you need, in one place</h2>
+        </div>
+        <p>Use the options below to keep patient information and appointments up to date.</p>
+    </div>
+
+    <div class="action-grid">
+        <a class="action-card" href="{{ url_for('register') }}">
+            <span class="card-icon" aria-hidden="true">+</span>
+            <h3>Register patient</h3>
+            <p>Add a patient’s basic details before making their first booking.</p>
+            <span class="card-arrow">Get started &rarr;</span>
+        </a>
+        <a class="action-card" href="{{ url_for('doctors') }}">
+            <span class="card-icon" aria-hidden="true">&#9825;</span>
+            <h3>Our doctors</h3>
+            <p>Browse doctors, specialisations, and contact details.</p>
+            <span class="card-arrow">View doctors &rarr;</span>
+        </a>
+        <a class="action-card" href="{{ url_for('appointment') }}">
+            <span class="card-icon" aria-hidden="true">&#128197;</span>
+            <h3>Book appointment</h3>
+            <p>Schedule a visit with the right doctor at a suitable time.</p>
+            <span class="card-arrow">Book now &rarr;</span>
+        </a>
+        <a class="action-card" href="{{ url_for('search') }}">
+            <span class="card-icon" aria-hidden="true">&#8981;</span>
+            <h3>Find patient</h3>
+            <p>Search the register quickly by a patient’s name.</p>
+            <span class="card-arrow">Start search &rarr;</span>
+        </a>
+    </div>
+</section>
+{% endblock %}
