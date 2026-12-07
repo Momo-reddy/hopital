@@ -62,8 +62,9 @@
         </div>
         <div class="field full-width">
             <label for="phone">Phone number *</label>
-            <input id="phone" type="tel" name="phone" maxlength="15"
-                   placeholder="e.g. 98765 43210" value="{{ form.get('phone', '') }}" required>
+            <input id="phone" type="tel" name="phone" inputmode="numeric"
+                   pattern="[0-9]{10}" title="Exactly 10 digits, numbers only"
+                   placeholder="e.g. 9876543210" value="{{ form.get('phone', '') }}" required>
         </div>
         <div class="form-actions">
             <button type="submit">Create patient record</button>
@@ -81,6 +82,12 @@
             // Alphabets and spaces only
             nameInput.addEventListener("input", function () {
                 this.value = this.value.replace(/[^A-Za-z ]/g, "");
+            });
+
+            // Digits only, max 10
+            var phoneInput = document.getElementById("phone");
+            phoneInput.addEventListener("input", function () {
+                this.value = this.value.replace(/[^0-9]/g, "").slice(0, 10);
             });
 
             function toggleMonths() {

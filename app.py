@@ -40,7 +40,7 @@ def register():
         age_text = request.form.get("age", "").strip()
         months_text = request.form.get("age_months", "").strip()
         gender = request.form.get("gender", "").strip()
-        phone = normalize_phone(request.form.get("phone", ""))
+        phone = request.form.get("phone", "").strip()
         errors = []
 
         if not name or not NAME_PATTERN.match(name):
@@ -62,8 +62,8 @@ def register():
         if gender not in ("Male", "Female", "Other"):
             errors.append("Please select a gender.")
 
-        if not phone:
-            errors.append("Enter a valid 10-digit phone number.")
+        if not re.fullmatch(r"[0-9]{10}", phone):
+            errors.append("Phone number must contain exactly 10 digits (numbers only).")
 
         if errors:
             return render_template("register.html", errors=errors, form=request.form)

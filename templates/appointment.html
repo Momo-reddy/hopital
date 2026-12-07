@@ -27,7 +27,7 @@
         <form method="POST" class="form-grid">
             <div class="field full-width">
                 <label for="phone">Patient phone number</label>
-                <input id="phone" type="tel" maxlength="15" placeholder="Enter 10-digit phone number" autocomplete="off">
+                <input id="phone" type="tel" inputmode="numeric" placeholder="Enter 10-digit phone number" autocomplete="off">
                 <p class="form-note" id="patient-status">Enter the phone number the patient registered with.</p>
             </div>
             <div class="field full-width" id="patient-choice" hidden>
@@ -134,6 +134,7 @@
                 }
 
                 phoneInput.addEventListener("input", function () {
+                    this.value = this.value.replace(/[^0-9]/g, "").slice(0, 10);
                     clearTimeout(timer);
                     timer = setTimeout(lookup, 300);
                 });
