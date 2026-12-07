@@ -50,7 +50,7 @@
                     <tr>
                         <td class="id-cell">#{{ patient.patient_id }}</td>
                         <td><strong>{{ patient.name }}</strong></td>
-                        <td>{{ patient.age }}</td>
+                        <td>{% if patient.age == 0 %}{% if patient.age_months %}{{ patient.age_months }} month{{ 's' if patient.age_months > 1 }}{% else %}Under 1 month{% endif %}{% else %}{{ patient.age }}{% endif %}</td>
                         <td>{{ patient.gender }}</td>
                         <td>{{ patient.phone }}</td>
                         <td>

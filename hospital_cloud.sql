@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS patients (
     patient_id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     age INT NOT NULL,
+    age_months INT NULL,
     gender VARCHAR(20) NOT NULL,
     phone VARCHAR(15) NOT NULL
 );

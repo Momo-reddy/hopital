@@ -20,20 +20,21 @@
         {% endif %}
     {% endwith %}
 
-    {% if not patients %}
+    {% if not has_patients %}
         <div class="warning">No patients have been registered yet. Create a patient record before booking an appointment.</div>
         <a class="button-link" href="{{ url_for('register') }}">Register a patient</a>
     {% else %}
         <form method="POST" class="form-grid">
             <div class="field full-width">
-                <label for="patient_id">Patient</label>
-                <select id="patient_id" name="patient_id" required>
-                    <option value="">Choose a patient</option>
-                    {% for patient in patients %}
-                        <option value="{{ patient.patient_id }}">{{ patient.name }} &middot; Patient #{{ patient.patient_id }}</option>
-                    {% endfor %}
-                </select>
+                <label for="phone">Patient phone number</label>
+                <input id="phone" type="tel" maxlength="15" placeholder="Enter 10-digit phone number" autocomplete="off">
+                <p class="form-note" id="patient-status">Enter the phone number the patient registered with.</p>
             </div>
+            <div class="field full-width" id="patient-choice" hidden>
+                <label for="patient_select">Select patient</label>
+                <select id="patient_select"></select>
+            </div>
+            <input type="hidden" name="patient_id" id="patient_id">
             <div class="field full-width">
                 <label for="doctor_id">Doctor</label>
                 <select id="doctor_id" name="doctor_id" required>
@@ -52,10 +53,93 @@
                 <input id="time" type="time" name="time" required>
             </div>
             <div class="form-actions">
-                <button type="submit">Confirm appointment</button>
+                <button type="submit" id="confirm-btn" disabled>Confirm appointment</button>
                 <p class="form-note">You can view or cancel bookings from the appointments page.</p>
             </div>
         </form>
+
+        <script>
+            (function () {
+                var phoneInput = document.getElementById("phone");
+                var status = document.getElementById("patient-status");
+                var choice = document.getElementById("patient-choice");
+                var select = document.getElementById("patient_select");
+                var hidden = document.getElementById("patient_id");
+                var button = document.getElementById("confirm-btn");
+                var timer = null;
+                var requestId = 0;
+
+                function setPatient(id) {
+                    hidden.value = id || "";
+                    button.disabled = !id;
+                }
+
+                function ageText(p) {
+                    if (p.age === 0) {
+                        return p.age_months ? p.age_months + " month" + (p.age_months > 1 ? "s" : "") : "under 1 month";
+                    }
+                    return p.age + " yrs";
+                }
+
+                function reset(message) {
+                    choice.hidden = true;
+                    select.innerHTML = "";
+                    setPatient("");
+                    status.textContent = message;
+                }
+
+                function lookup() {
+                    var digits = phoneInput.value.replace(/\D/g, "");
+                    if (digits.length < 10) {
+                        reset("Enter the phone number the patient registered with.");
+                        return;
+                    }
+                    var current = ++requestId;
+                    status.textContent = "Searching...";
+                    fetch("{{ url_for('patients_by_phone') }}?phone=" + encodeURIComponent(phoneInput.value))
+                        .then(function (res) { return res.json(); })
+                        .then(function (data) {
+                            if (current !== requestId) { return; }
+                            if (!data.valid) { reset("Enter a valid 10-digit phone number."); return; }
+                            var list = data.patients;
+                            if (list.length === 0) {
+                                reset("No patient found with this number. Register the patient first.");
+                                return;
+                            }
+                            select.innerHTML = "";
+                            if (list.length === 1) {
+                                var only = list[0];
+                                choice.hidden = true;
+                                setPatient(only.patient_id);
+                                status.textContent = "Patient: " + only.name + " (" + ageText(only) + ", " + only.gender + ")";
+                                return;
+                            }
+                            var placeholder = document.createElement("option");
+                            placeholder.value = "";
+                            placeholder.textContent = "Choose a patient";
+                            select.appendChild(placeholder);
+                            list.forEach(function (p) {
+                                var opt = document.createElement("option");
+                                opt.value = p.patient_id;
+                                opt.textContent = p.name + " (" + ageText(p) + ", " + p.gender + ")";
+                                select.appendChild(opt);
+                            });
+                            setPatient("");
+                            choice.hidden = false;
+                            status.textContent = list.length + " patients are registered with this number. Choose one by name.";
+                        })
+                        .catch(function () {
+                            if (current === requestId) { reset("Could not search right now. Please try again."); }
+                        });
+                }
+
+                phoneInput.addEventListener("input", function () {
+                    clearTimeout(timer);
+                    timer = setTimeout(lookup, 300);
+                });
+                select.addEventListener("change", function () { setPatient(select.value); });
+            })();
+        </script>
     {% endif %}
 </section>
 {% endblock %}

@@ -453,3 +453,7 @@ button.cancel:hover { background: var(--coral); color: #fff; box-shadow: 0 5px 1
     .form-actions .button-link { width: 100%; }
     .site-footer { gap: 5px; }
 }
+
+[hidden] {
+    display: none !important;
+}

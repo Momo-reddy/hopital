@@ -1,7 +1,8 @@
-from flask import Flask, render_template, request, redirect, url_for, flash
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 import mysql.connector
 from dotenv import load_dotenv
 import os
+import re
 
 load_dotenv()
 
@@ -17,6 +18,17 @@ def get_db_connection():
         database=os.getenv("DB_NAME", "hospital_db")
     )
 
+NAME_PATTERN = re.compile(r"^[A-Za-z]+( [A-Za-z]+)*$")
+
+
+def normalize_phone(raw):
+    """Keep digits only; drop a leading 91 country code. Returns '' if invalid."""
+    digits = re.sub(r"\D", "", raw or "")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    return digits if len(digits) == 10 else ""
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -24,16 +36,43 @@ def index():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        name = request.form["name"]
-        age = request.form["age"]
-        gender = request.form["gender"]
-        phone = request.form["phone"]
+        name = " ".join(request.form.get("name", "").split())
+        age_text = request.form.get("age", "").strip()
+        months_text = request.form.get("age_months", "").strip()
+        gender = request.form.get("gender", "").strip()
+        phone = normalize_phone(request.form.get("phone", ""))
+        errors = []
+
+        if not name or not NAME_PATTERN.match(name):
+            errors.append("Full name must contain only alphabets (no numbers or special symbols).")
+
+        age = None
+        if not age_text.isdigit() or not 0 <= int(age_text) <= 120:
+            errors.append("Age must be a whole number from 0 to 120.")
+        else:
+            age = int(age_text)
+
+        age_months = None
+        if age == 0:
+            if not months_text.isdigit() or not 0 <= int(months_text) <= 11:
+                errors.append("Please select the patient's age in months (0 to 11).")
+            else:
+                age_months = int(months_text)
+
+        if gender not in ("Male", "Female", "Other"):
+            errors.append("Please select a gender.")
+
+        if not phone:
+            errors.append("Enter a valid 10-digit phone number.")
+
+        if errors:
+            return render_template("register.html", errors=errors, form=request.form)
 
         db = get_db_connection()
         cursor = db.cursor()
         cursor.execute(
-            "INSERT INTO patients (name, age, gender, phone) VALUES (%s, %s, %s, %s)",
-            (name, age, gender, phone)
+            "INSERT INTO patients (name, age, age_months, gender, phone) VALUES (%s, %s, %s, %s, %s)",
+            (name, age, age_months, gender, phone)
         )
         db.commit()
         cursor.close()
@@ -42,7 +81,7 @@ def register():
         flash("Patient registered successfully!")
         return redirect(url_for("register"))
 
-    return render_template("register.html")
+    return render_template("register.html", errors=[], form={})
 
 @app.route("/doctors")
 def doctors():
@@ -60,10 +99,16 @@ def appointment():
     cursor = db.cursor(dictionary=True)
 
     if request.method == "POST":
-        patient_id = request.form["patient_id"]
+        patient_id = request.form.get("patient_id", "")
         doctor_id = request.form["doctor_id"]
         date = request.form["date"]
         time = request.form["time"]
+
+        if not patient_id.isdigit():
+            cursor.close()
+            db.close()
+            flash("Please find and select a patient using their phone number.")
+            return redirect(url_for("appointment"))
 
         cursor.execute(
             """INSERT INTO appointments
@@ -78,8 +123,8 @@ def appointment():
         flash("Appointment booked successfully!")
         return redirect(url_for("appointments"))
 
-    cursor.execute("SELECT * FROM patients ORDER BY patient_id")
-    patients = cursor.fetchall()
+    cursor.execute("SELECT COUNT(*) AS total FROM patients")
+    has_patients = cursor.fetchone()["total"] > 0
 
     cursor.execute("SELECT * FROM doctors ORDER BY doctor_id")
     doctor_list = cursor.fetchall()
@@ -89,9 +134,30 @@ def appointment():
 
     return render_template(
         "appointment.html",
-        patients=patients,
+        has_patients=has_patients,
         doctors=doctor_list
     )
+
+
+@app.route("/patients-by-phone")
+def patients_by_phone():
+    phone = normalize_phone(request.args.get("phone", ""))
+    if not phone:
+        return jsonify({"valid": False, "patients": []})
+
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute(
+        """SELECT patient_id, name, age, age_months, gender
+           FROM patients
+           WHERE REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', '') = %s
+           ORDER BY name""",
+        (phone,)
+    )
+    rows = cursor.fetchall()
+    cursor.close()
+    db.close()
+    return jsonify({"valid": True, "patients": rows})
 
 @app.route("/appointments")
 def appointments():
