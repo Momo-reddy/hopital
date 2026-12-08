@@ -21,6 +21,8 @@
                     <th scope="col">ID</th>
                     <th scope="col">Doctor</th>
                     <th scope="col">Specialisation</th>
+                    <th scope="col">Available days</th>
+                    <th scope="col">Consultation hours</th>
                     <th scope="col">Phone</th>
                 </tr>
             </thead>
@@ -30,6 +32,8 @@
                     <td class="id-cell">#{{ doctor.doctor_id }}</td>
                     <td><strong>{{ doctor.name }}</strong></td>
                     <td>{{ doctor.specialization }}</td>
+                    <td>{{ doctor.days_label if doctor.has_schedule else 'Not set' }}</td>
+                    <td>{{ doctor.hours_label if doctor.has_schedule else 'Not set' }}</td>
                     <td>{{ doctor.phone }}</td>
                 </tr>
                 {% endfor %}

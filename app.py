@@ -3,6 +3,7 @@ import mysql.connector
 from dotenv import load_dotenv
 import os
 import re
+import datetime
 
 load_dotenv()
 
@@ -27,6 +28,65 @@ def normalize_phone(raw):
     if len(digits) == 12 and digits.startswith("91"):
         digits = digits[2:]
     return digits if len(digits) == 10 else ""
+
+
+DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def to_minutes(value):
+    """Convert a TIME value (timedelta, time or 'HH:MM[:SS]' text) to minutes after midnight."""
+    if value is None:
+        return None
+    if hasattr(value, "total_seconds"):
+        return int(value.total_seconds() // 60)
+    if hasattr(value, "hour"):
+        return value.hour * 60 + value.minute
+    parts = str(value).split(":")
+    return int(parts[0]) * 60 + int(parts[1])
+
+
+def clock_label(minutes):
+    hour, minute = divmod(minutes, 60)
+    suffix = "AM" if hour < 12 else "PM"
+    return f"{hour % 12 or 12}:{minute:02d} {suffix}"
+
+
+def days_label(days):
+    """['Mon','Tue','Wed','Fri'] -> 'Mon-Wed, Fri'."""
+    idx = sorted(DAY_NAMES.index(d) for d in days)
+    groups, run = [], []
+    for i in idx:
+        if run and i == run[-1] + 1:
+            run.append(i)
+        else:
+            if run:
+                groups.append(run)
+            run = [i]
+    if run:
+        groups.append(run)
+    parts = []
+    for g in groups:
+        if len(g) >= 3:
+            parts.append(f"{DAY_NAMES[g[0]]}\u2013{DAY_NAMES[g[-1]]}")
+        else:
+            parts.extend(DAY_NAMES[i] for i in g)
+    return ", ".join(parts)
+
+
+def add_schedule(doctor):
+    """Add display and validation fields describing the doctor's availability."""
+    days = [d.strip() for d in (doctor.get("available_days") or "").split(",") if d.strip() in DAY_NAMES]
+    start = to_minutes(doctor.get("start_time"))
+    end = to_minutes(doctor.get("end_time"))
+    doctor["days_list"] = days
+    doctor["has_schedule"] = bool(days) and start is not None and end is not None
+    if doctor["has_schedule"]:
+        doctor["days_label"] = days_label(days)
+        doctor["hours_label"] = f"{clock_label(start)} \u2013 {clock_label(end)}"
+        doctor["start_str"] = f"{start // 60:02d}:{start % 60:02d}"
+        doctor["end_str"] = f"{end // 60:02d}:{end % 60:02d}"
+        doctor["start_min"], doctor["end_min"] = start, end
+    return doctor
 
 
 @app.route("/")
@@ -88,7 +148,7 @@ def doctors():
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
     cursor.execute("SELECT * FROM doctors ORDER BY doctor_id")
-    doctor_list = cursor.fetchall()
+    doctor_list = [add_schedule(d) for d in cursor.fetchall()]
     cursor.close()
     db.close()
     return render_template("doctors.html", doctors=doctor_list)
@@ -110,6 +170,37 @@ def appointment():
             flash("Please find and select a patient using their phone number.")
             return redirect(url_for("appointment"))
 
+        cursor.execute("SELECT * FROM doctors WHERE doctor_id = %s", (doctor_id,))
+        doctor = cursor.fetchone()
+        if not doctor:
+            cursor.close()
+            db.close()
+            flash("Please choose a valid doctor.")
+            return redirect(url_for("appointment"))
+
+        add_schedule(doctor)
+        if doctor["has_schedule"]:
+            try:
+                weekday = DAY_NAMES[datetime.date.fromisoformat(date).weekday()]
+                minutes = to_minutes(time)
+            except (ValueError, IndexError):
+                cursor.close()
+                db.close()
+                flash("Please enter a valid date and time.")
+                return redirect(url_for("appointment"))
+
+            problem = None
+            if weekday not in doctor["days_list"]:
+                problem = f"{doctor['name']} is not available on {weekday}. Available: {doctor['days_label']}."
+            elif not doctor["start_min"] <= minutes < doctor["end_min"]:
+                problem = (f"{doctor['name']} consults {doctor['hours_label']}. "
+                           "Please choose a time within these hours.")
+            if problem:
+                cursor.close()
+                db.close()
+                flash(problem)
+                return redirect(url_for("appointment"))
+
         cursor.execute(
             """INSERT INTO appointments
                (patient_id, doctor_id, appointment_date, appointment_time)
@@ -127,7 +218,7 @@ def appointment():
     has_patients = cursor.fetchone()["total"] > 0
 
     cursor.execute("SELECT * FROM doctors ORDER BY doctor_id")
-    doctor_list = cursor.fetchall()
+    doctor_list = [add_schedule(d) for d in cursor.fetchall()]
 
     cursor.close()
     db.close()

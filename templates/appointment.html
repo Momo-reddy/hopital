@@ -40,9 +40,13 @@
                 <select id="doctor_id" name="doctor_id" required>
                     <option value="">Choose a specialist</option>
                     {% for doctor in doctors %}
-                        <option value="{{ doctor.doctor_id }}">{{ doctor.name }} &middot; {{ doctor.specialization }}</option>
+                        <option value="{{ doctor.doctor_id }}"
+                                {% if doctor.has_schedule %}data-days="{{ doctor.days_list|join(',') }}" data-start="{{ doctor.start_str }}" data-end="{{ doctor.end_str }}" data-label="{{ doctor.days_label }}, {{ doctor.hours_label }}" data-daylabel="{{ doctor.days_label }}"{% endif %}>
+                            {{ doctor.name }} &middot; {{ doctor.specialization }}{% if doctor.has_schedule %} ({{ doctor.days_label }}, {{ doctor.hours_label }}){% endif %}
+                        </option>
                     {% endfor %}
                 </select>
+                <p class="form-note" id="doctor-hours"></p>
             </div>
             <div class="field">
                 <label for="date">Appointment date</label>
@@ -57,6 +61,50 @@
                 <p class="form-note">You can view or cancel bookings from the appointments page.</p>
             </div>
         </form>
+
+        <script>
+            (function () {
+                var doctorSelect = document.getElementById("doctor_id");
+                var dateInput = document.getElementById("date");
+                var timeInput = document.getElementById("time");
+                var note = document.getElementById("doctor-hours");
+                var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+                function minus1(hhmm) {
+                    var p = hhmm.split(":");
+                    var m = Number(p[0]) * 60 + Number(p[1]) - 1;
+                    return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+                }
+
+                function apply() {
+                    var opt = doctorSelect.options[doctorSelect.selectedIndex];
+                    var days = opt && opt.dataset.days ? opt.dataset.days.split(",") : null;
+
+                    dateInput.setCustomValidity("");
+                    timeInput.removeAttribute("min");
+                    timeInput.removeAttribute("max");
+
+                    if (!days) {
+                        note.textContent = "";
+                        return;
+                    }
+                    note.textContent = "Available: " + opt.dataset.label;
+                    timeInput.min = opt.dataset.start;
+                    timeInput.max = minus1(opt.dataset.end);
+
+                    if (dateInput.value) {
+                        var day = DAYS[new Date(dateInput.value + "T00:00:00").getDay()];
+                        if (days.indexOf(day) === -1) {
+                            dateInput.setCustomValidity("This doctor is not available on " + day + ". Available days: " + opt.dataset.daylabel + ".");
+                        }
+                    }
+                }
+
+                doctorSelect.addEventListener("change", apply);
+                dateInput.addEventListener("input", apply);
+                apply();
+            })();
+        </script>
 
         <script>
             (function () {
