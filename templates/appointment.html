@@ -41,7 +41,7 @@
                     <option value="">Choose a specialist</option>
                     {% for doctor in doctors %}
                         <option value="{{ doctor.doctor_id }}"
-                                {% if doctor.has_schedule %}data-days="{{ doctor.days_list|join(',') }}" data-start="{{ doctor.start_str }}" data-end="{{ doctor.end_str }}" data-label="{{ doctor.days_label }}, {{ doctor.hours_label }}" data-daylabel="{{ doctor.days_label }}"{% endif %}>
+                                {% if doctor.has_schedule %}data-label="{{ doctor.days_label }}, {{ doctor.hours_label }}"{% endif %}>
                             {{ doctor.name }} &middot; {{ doctor.specialization }}{% if doctor.has_schedule %} ({{ doctor.days_label }}, {{ doctor.hours_label }}){% endif %}
                         </option>
                     {% endfor %}
@@ -50,11 +50,15 @@
             </div>
             <div class="field">
                 <label for="date">Appointment date</label>
-                <input id="date" type="date" name="date" required>
+                <select id="date" name="date" required disabled>
+                    <option value="">Choose a doctor first</option>
+                </select>
             </div>
             <div class="field">
-                <label for="time">Appointment time</label>
-                <input id="time" type="time" name="time" required>
+                <label for="time">Time slot</label>
+                <select id="time" name="time" required disabled>
+                    <option value="">Choose a date first</option>
+                </select>
             </div>
             <div class="form-actions">
                 <button type="submit" id="confirm-btn" disabled>Confirm appointment</button>
@@ -65,44 +69,74 @@
         <script>
             (function () {
                 var doctorSelect = document.getElementById("doctor_id");
-                var dateInput = document.getElementById("date");
-                var timeInput = document.getElementById("time");
+                var dateSelect = document.getElementById("date");
+                var timeSelect = document.getElementById("time");
                 var note = document.getElementById("doctor-hours");
-                var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+                var availability = [];
+                var requestId = 0;
 
-                function minus1(hhmm) {
-                    var p = hhmm.split(":");
-                    var m = Number(p[0]) * 60 + Number(p[1]) - 1;
-                    return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+                function fill(select, placeholder, items) {
+                    select.innerHTML = "";
+                    var first = document.createElement("option");
+                    first.value = "";
+                    first.textContent = placeholder;
+                    select.appendChild(first);
+                    items.forEach(function (item) {
+                        var opt = document.createElement("option");
+                        opt.value = item.value;
+                        opt.textContent = item.label;
+                        select.appendChild(opt);
+                    });
+                    select.disabled = items.length === 0;
                 }
 
-                function apply() {
+                function refreshTimes() {
+                    var day = availability.filter(function (d) { return d.value === dateSelect.value; })[0];
+                    if (!day) {
+                        fill(timeSelect, "Choose a date first", []);
+                    } else {
+                        fill(timeSelect, "Choose a time slot", day.slots);
+                        timeSelect.value = day.slots[0].value;   // earliest free slot
+                    }
+                    window.updateConfirm();
+                }
+
+                function loadDoctor() {
                     var opt = doctorSelect.options[doctorSelect.selectedIndex];
-                    var days = opt && opt.dataset.days ? opt.dataset.days.split(",") : null;
+                    availability = [];
+                    fill(dateSelect, "Choose a doctor first", []);
+                    fill(timeSelect, "Choose a date first", []);
+                    window.updateConfirm();
 
-                    dateInput.setCustomValidity("");
-                    timeInput.removeAttribute("min");
-                    timeInput.removeAttribute("max");
+                    if (!doctorSelect.value) { note.textContent = ""; return; }
+                    note.textContent = "Loading available dates...";
+                    var current = ++requestId;
 
-                    if (!days) {
-                        note.textContent = "";
-                        return;
-                    }
-                    note.textContent = "Available: " + opt.dataset.label;
-                    timeInput.min = opt.dataset.start;
-                    timeInput.max = minus1(opt.dataset.end);
-
-                    if (dateInput.value) {
-                        var day = DAYS[new Date(dateInput.value + "T00:00:00").getDay()];
-                        if (days.indexOf(day) === -1) {
-                            dateInput.setCustomValidity("This doctor is not available on " + day + ". Available days: " + opt.dataset.daylabel + ".");
-                        }
-                    }
+                    fetch("{{ url_for('doctor_availability') }}?doctor_id=" + encodeURIComponent(doctorSelect.value))
+                        .then(function (res) { return res.json(); })
+                        .then(function (data) {
+                            if (current !== requestId) { return; }
+                            availability = data.dates || [];
+                            if (availability.length === 0) {
+                                note.textContent = data.scheduled === false
+                                    ? "This doctor has no consultation schedule set yet."
+                                    : "No free slots in the next 30 days for this doctor.";
+                                fill(dateSelect, "No dates available", []);
+                                return;
+                            }
+                            note.textContent = "Available: " + (opt.dataset.label || "") + ". Booked slots are not shown.";
+                            fill(dateSelect, "Choose a date", availability);
+                            dateSelect.value = availability[0].value;   // earliest available date
+                            refreshTimes();
+                        })
+                        .catch(function () {
+                            if (current === requestId) { note.textContent = "Could not load available slots. Please try again."; }
+                        });
                 }
 
-                doctorSelect.addEventListener("change", apply);
-                dateInput.addEventListener("input", apply);
-                apply();
+                doctorSelect.addEventListener("change", loadDoctor);
+                dateSelect.addEventListener("change", refreshTimes);
+                timeSelect.addEventListener("change", function () { window.updateConfirm(); });
             })();
         </script>
 
@@ -117,9 +151,15 @@
                 var timer = null;
                 var requestId = 0;
 
+                window.updateConfirm = function () {
+                    button.disabled = !(hidden.value &&
+                        document.getElementById("date").value &&
+                        document.getElementById("time").value);
+                };
+
                 function setPatient(id) {
                     hidden.value = id || "";
-                    button.disabled = !id;
+                    window.updateConfirm();
                 }
 
                 function ageText(p) {

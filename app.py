@@ -89,6 +89,46 @@ def add_schedule(doctor):
     return doctor
 
 
+SLOT_MINUTES = 15
+BOOKING_WINDOW_DAYS = 30
+CLINIC_TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))  # India time
+
+
+def clinic_now():
+    return datetime.datetime.now(CLINIC_TZ)
+
+
+def booked_slots(cursor, doctor_id, first_day, last_day):
+    """Set of (date, minutes) already booked for this doctor in the date range."""
+    cursor.execute(
+        """SELECT appointment_date, appointment_time FROM appointments
+           WHERE doctor_id = %s AND appointment_date BETWEEN %s AND %s""",
+        (doctor_id, first_day, last_day)
+    )
+    taken = set()
+    for row in cursor.fetchall():
+        day = row["appointment_date"]
+        if isinstance(day, str):
+            day = datetime.date.fromisoformat(day)
+        taken.add((day, to_minutes(row["appointment_time"])))
+    return taken
+
+
+def free_slots(doctor, day, taken, now):
+    """Open 15-minute slots (minutes after midnight) for a doctor on a given day."""
+    if not doctor["has_schedule"] or DAY_NAMES[day.weekday()] not in doctor["days_list"]:
+        return []
+    now_minutes = now.hour * 60 + now.minute
+    slots = []
+    for minute in range(doctor["start_min"], doctor["end_min"], SLOT_MINUTES):
+        if (day, minute) in taken:
+            continue
+        if day == now.date() and minute <= now_minutes:
+            continue
+        slots.append(minute)
+    return slots
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -179,27 +219,32 @@ def appointment():
             return redirect(url_for("appointment"))
 
         add_schedule(doctor)
-        if doctor["has_schedule"]:
-            try:
-                weekday = DAY_NAMES[datetime.date.fromisoformat(date).weekday()]
-                minutes = to_minutes(time)
-            except (ValueError, IndexError):
-                cursor.close()
-                db.close()
-                flash("Please enter a valid date and time.")
-                return redirect(url_for("appointment"))
+        try:
+            day = datetime.date.fromisoformat(date)
+            minutes = to_minutes(time)
+        except (ValueError, IndexError):
+            cursor.close()
+            db.close()
+            flash("Please choose a valid date and time slot.")
+            return redirect(url_for("appointment"))
 
-            problem = None
-            if weekday not in doctor["days_list"]:
-                problem = f"{doctor['name']} is not available on {weekday}. Available: {doctor['days_label']}."
-            elif not doctor["start_min"] <= minutes < doctor["end_min"]:
-                problem = (f"{doctor['name']} consults {doctor['hours_label']}. "
-                           "Please choose a time within these hours.")
-            if problem:
-                cursor.close()
-                db.close()
-                flash(problem)
-                return redirect(url_for("appointment"))
+        now = clinic_now()
+        problem = None
+        if not doctor["has_schedule"]:
+            problem = f"{doctor['name']} has no consultation schedule set yet."
+        elif day < now.date():
+            problem = "That date has already passed. Please choose an upcoming date."
+        elif DAY_NAMES[day.weekday()] not in doctor["days_list"]:
+            problem = (f"{doctor['name']} is not available on {DAY_NAMES[day.weekday()]}. "
+                       f"Available: {doctor['days_label']}.")
+        elif minutes not in free_slots(doctor, day, booked_slots(cursor, doctor_id, day, day), now):
+            problem = ("That time slot is not available (already booked, outside consultation hours "
+                       "or in the past). Please choose another slot.")
+        if problem:
+            cursor.close()
+            db.close()
+            flash(problem)
+            return redirect(url_for("appointment"))
 
         cursor.execute(
             """INSERT INTO appointments
@@ -228,6 +273,42 @@ def appointment():
         has_patients=has_patients,
         doctors=doctor_list
     )
+
+
+@app.route("/doctor-availability")
+def doctor_availability():
+    doctor_id = request.args.get("doctor_id", "")
+    if not doctor_id.isdigit():
+        return jsonify({"dates": []})
+
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute("SELECT * FROM doctors WHERE doctor_id = %s", (doctor_id,))
+    doctor = cursor.fetchone()
+    if not doctor:
+        cursor.close()
+        db.close()
+        return jsonify({"dates": []})
+
+    add_schedule(doctor)
+    now = clinic_now()
+    today = now.date()
+    last_day = today + datetime.timedelta(days=BOOKING_WINDOW_DAYS - 1)
+    taken = booked_slots(cursor, doctor_id, today, last_day)
+    cursor.close()
+    db.close()
+
+    dates = []
+    for offset in range(BOOKING_WINDOW_DAYS):
+        day = today + datetime.timedelta(days=offset)
+        slots = free_slots(doctor, day, taken, now)
+        if slots:
+            dates.append({
+                "value": day.isoformat(),
+                "label": f"{DAY_NAMES[day.weekday()]}, {day.day} {day.strftime('%b %Y')}",
+                "slots": [{"value": f"{m // 60:02d}:{m % 60:02d}", "label": clock_label(m)} for m in slots],
+            })
+    return jsonify({"dates": dates, "scheduled": doctor["has_schedule"]})
 
 
 @app.route("/patients-by-phone")
