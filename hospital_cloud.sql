@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS appointments (
     doctor_id INT NOT NULL,
     appointment_date DATE NOT NULL,
     appointment_time TIME NOT NULL,
+    attendance VARCHAR(20) NOT NULL DEFAULT 'Pending',
     FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
     FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE
 );

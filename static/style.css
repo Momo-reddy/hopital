@@ -457,3 +457,37 @@ button.cancel:hover { background: var(--coral); color: #fff; box-shadow: 0 5px 1
 [hidden] {
     display: none !important;
 }
+
+/* Attendance */
+.badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+.badge-pending { background: var(--warning-bg); color: var(--warning-ink); }
+.badge-attended { background: #e6f8f0; color: var(--success); }
+.badge-missed { background: #fff0ed; color: var(--coral-dark); }
+
+.actions-cell { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+button.mark {
+    min-height: 34px;
+    margin: 0;
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+}
+button.mark.attended { background: #e6f8f0; color: var(--success); }
+button.mark.attended:hover { background: var(--success); color: #fff; }
+button.mark.missed { background: var(--warning-bg); color: var(--warning-ink); }
+button.mark.missed:hover { background: var(--warning-ink); color: #fff; }
+button.mark.undo { background: #eef2f4; color: var(--muted); }
+
+/* Patient appointment history (search page) */
+tr.history-row > td { background: #f7fbfa; padding: 14px 18px 18px; border-bottom: 2px solid #e3eeec; }
+.history-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 10px; color: var(--teal-dark); }
+.history-summary { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 0.85rem; }
+table.history-table { width: 100%; background: #fff; border-radius: 10px; overflow: hidden; }
+table.history-table th, table.history-table td { padding: 8px 12px; font-size: 0.88rem; }

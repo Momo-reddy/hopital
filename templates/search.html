@@ -59,6 +59,57 @@
                             </form>
                         </td>
                     </tr>
+                    <tr class="history-row">
+                        <td colspan="6">
+                            {% set rows = history.get(patient.patient_id, []) %}
+                            {% set sm = summary.get(patient.patient_id) %}
+                            <div class="history-head">
+                                <strong>Appointment history</strong>
+                                {% if rows %}
+                                <span class="history-summary">
+                                    {{ rows|length }} total &middot;
+                                    <span class="badge badge-attended">{{ sm.attended }} attended</span>
+                                    <span class="badge badge-missed">{{ sm.missed }} missed</span>
+                                    {% if sm.pending %}<span class="badge badge-pending">{{ sm.pending }} pending</span>{% endif %}
+                                </span>
+                                {% endif %}
+                            </div>
+                            {% if rows %}
+                            <table class="history-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Date</th>
+                                        <th scope="col">Time</th>
+                                        <th scope="col">Doctor</th>
+                                        <th scope="col">Specialisation</th>
+                                        <th scope="col">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in rows %}
+                                    <tr>
+                                        <td>{{ row.date_label }}</td>
+                                        <td>{{ row.time_label }}</td>
+                                        <td>{{ row.doctor_name }}</td>
+                                        <td>{{ row.specialization }}</td>
+                                        <td>
+                                            {% if row.attendance == 'Attended' %}
+                                                <span class="badge badge-attended">Attended</span>
+                                            {% elif row.attendance == 'Did not attend' %}
+                                                <span class="badge badge-missed">Missed</span>
+                                            {% else %}
+                                                <span class="badge badge-pending">Pending</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                            {% else %}
+                            <p class="form-note">No appointments booked yet.</p>
+                            {% endif %}
+                        </td>
+                    </tr>
                     {% endfor %}
                 </tbody>
             </table>

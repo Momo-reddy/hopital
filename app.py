@@ -114,6 +114,31 @@ def booked_slots(cursor, doctor_id, first_day, last_day):
     return taken
 
 
+CLASH_MESSAGE = ("This patient already has an appointment at that time. A patient can have another "
+                 "appointment only if it is at least 15 minutes apart from their existing appointments.")
+
+
+def patient_appointments(cursor, patient_id, first_day, last_day):
+    """{date: [minutes, ...]} of all appointments this patient has with any doctor."""
+    cursor.execute(
+        """SELECT appointment_date, appointment_time FROM appointments
+           WHERE patient_id = %s AND appointment_date BETWEEN %s AND %s""",
+        (patient_id, first_day, last_day)
+    )
+    booked = {}
+    for row in cursor.fetchall():
+        day = row["appointment_date"]
+        if isinstance(day, str):
+            day = datetime.date.fromisoformat(day)
+        booked.setdefault(day, []).append(to_minutes(row["appointment_time"]))
+    return booked
+
+
+def clashes_with(minute, other_minutes):
+    """True if the slot is less than 15 minutes from any of the patient's other appointments."""
+    return any(abs(minute - other) < SLOT_MINUTES for other in other_minutes)
+
+
 def free_slots(doctor, day, taken, now):
     """Open 15-minute slots (minutes after midnight) for a doctor on a given day."""
     if not doctor["has_schedule"] or DAY_NAMES[day.weekday()] not in doctor["days_list"]:
@@ -207,7 +232,7 @@ def appointment():
         if not patient_id.isdigit():
             cursor.close()
             db.close()
-            flash("Please find and select a patient using their phone number.")
+            flash("Please find and select a patient using their phone number.", "warning")
             return redirect(url_for("appointment"))
 
         cursor.execute("SELECT * FROM doctors WHERE doctor_id = %s", (doctor_id,))
@@ -215,7 +240,7 @@ def appointment():
         if not doctor:
             cursor.close()
             db.close()
-            flash("Please choose a valid doctor.")
+            flash("Please choose a valid doctor.", "warning")
             return redirect(url_for("appointment"))
 
         add_schedule(doctor)
@@ -225,7 +250,7 @@ def appointment():
         except (ValueError, IndexError):
             cursor.close()
             db.close()
-            flash("Please choose a valid date and time slot.")
+            flash("Please choose a valid date and time slot.", "warning")
             return redirect(url_for("appointment"))
 
         now = clinic_now()
@@ -240,10 +265,12 @@ def appointment():
         elif minutes not in free_slots(doctor, day, booked_slots(cursor, doctor_id, day, day), now):
             problem = ("That time slot is not available (already booked, outside consultation hours "
                        "or in the past). Please choose another slot.")
+        elif clashes_with(minutes, patient_appointments(cursor, patient_id, day, day).get(day, [])):
+            problem = CLASH_MESSAGE
         if problem:
             cursor.close()
             db.close()
-            flash(problem)
+            flash(problem, "warning")
             return redirect(url_for("appointment"))
 
         cursor.execute(
@@ -295,20 +322,29 @@ def doctor_availability():
     today = now.date()
     last_day = today + datetime.timedelta(days=BOOKING_WINDOW_DAYS - 1)
     taken = booked_slots(cursor, doctor_id, today, last_day)
+    patient_id = request.args.get("patient_id", "")
+    patient_booked = (patient_appointments(cursor, patient_id, today, last_day)
+                      if patient_id.isdigit() else {})
     cursor.close()
     db.close()
 
     dates = []
+    hidden_for_patient = False
     for offset in range(BOOKING_WINDOW_DAYS):
         day = today + datetime.timedelta(days=offset)
         slots = free_slots(doctor, day, taken, now)
+        if patient_booked.get(day):
+            kept = [m for m in slots if not clashes_with(m, patient_booked[day])]
+            hidden_for_patient = hidden_for_patient or len(kept) != len(slots)
+            slots = kept
         if slots:
             dates.append({
                 "value": day.isoformat(),
                 "label": f"{DAY_NAMES[day.weekday()]}, {day.day} {day.strftime('%b %Y')}",
                 "slots": [{"value": f"{m // 60:02d}:{m % 60:02d}", "label": clock_label(m)} for m in slots],
             })
-    return jsonify({"dates": dates, "scheduled": doctor["has_schedule"]})
+    return jsonify({"dates": dates, "scheduled": doctor["has_schedule"],
+                    "hidden_for_patient": hidden_for_patient})
 
 
 @app.route("/patients-by-phone")
@@ -343,7 +379,8 @@ def appointments():
             d.name AS doctor_name,
             d.specialization,
             a.appointment_date,
-            a.appointment_time
+            a.appointment_time,
+            COALESCE(a.attendance, 'Pending') AS attendance
         FROM appointments a
         JOIN patients p ON a.patient_id = p.patient_id
         JOIN doctors d ON a.doctor_id = d.doctor_id
@@ -358,6 +395,33 @@ def appointments():
         "appointments.html",
         appointments=appointment_list
     )
+
+ATTENDANCE_OPTIONS = ("Pending", "Attended", "Did not attend")
+
+
+@app.route("/appointment/<int:appointment_id>/attendance", methods=["POST"])
+def mark_attendance(appointment_id):
+    status = request.form.get("status", "")
+    if status not in ATTENDANCE_OPTIONS:
+        flash("Invalid attendance status.", "warning")
+        return redirect(url_for("appointments"))
+
+    db = get_db_connection()
+    cursor = db.cursor()
+    cursor.execute(
+        "UPDATE appointments SET attendance = %s WHERE appointment_id = %s",
+        (status, appointment_id)
+    )
+    db.commit()
+    cursor.close()
+    db.close()
+
+    if status == "Pending":
+        flash("Attendance reset to pending.")
+    else:
+        flash(f"Marked as: {status}.")
+    return redirect(url_for("appointments"))
+
 
 @app.route("/cancel/<int:appointment_id>", methods=["POST"])
 def cancel_appointment(appointment_id):
@@ -379,6 +443,7 @@ def cancel_appointment(appointment_id):
 @app.route("/search", methods=["GET", "POST"])
 def search():
     patients = []
+    history = {}
     searched = False
 
     if request.method == "POST":
@@ -394,13 +459,44 @@ def search():
         )
         patients = cursor.fetchall()
 
+        if patients:
+            placeholders = ", ".join(["%s"] * len(patients))
+            cursor.execute(
+                f"""SELECT a.patient_id, a.appointment_date, a.appointment_time,
+                           d.name AS doctor_name, d.specialization,
+                           COALESCE(a.attendance, 'Pending') AS attendance
+                    FROM appointments a
+                    JOIN doctors d ON a.doctor_id = d.doctor_id
+                    WHERE a.patient_id IN ({placeholders})
+                    ORDER BY a.appointment_date DESC, a.appointment_time DESC""",
+                tuple(p["patient_id"] for p in patients)
+            )
+            for row in cursor.fetchall():
+                day = row["appointment_date"]
+                if isinstance(day, str):
+                    day = datetime.date.fromisoformat(day)
+                row["date_label"] = f"{day.day} {day.strftime('%b %Y')}"
+                row["time_label"] = clock_label(to_minutes(row["appointment_time"]))
+                history.setdefault(row["patient_id"], []).append(row)
+
         cursor.close()
         db.close()
+
+    summary = {
+        pid: {
+            "attended": sum(1 for r in rows if r["attendance"] == "Attended"),
+            "missed": sum(1 for r in rows if r["attendance"] == "Did not attend"),
+            "pending": sum(1 for r in rows if r["attendance"] not in ("Attended", "Did not attend")),
+        }
+        for pid, rows in history.items()
+    }
 
     return render_template(
         "search.html",
         patients=patients,
-        searched=searched
+        searched=searched,
+        history=history,
+        summary=summary
     )
 
 @app.route("/patient/<int:patient_id>/delete", methods=["POST"])

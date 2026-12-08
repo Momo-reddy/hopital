@@ -12,10 +12,10 @@
         </div>
     </div>
 
-    {% with messages = get_flashed_messages() %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            {% for message in messages %}
-                <div class="success">{{ message }}</div>
+            {% for category, message in messages %}
+                <div class="{{ 'warning' if category == 'warning' else 'success' }}">{{ message }}</div>
             {% endfor %}
         {% endif %}
     {% endwith %}
@@ -60,6 +60,9 @@
                     <option value="">Choose a date first</option>
                 </select>
                 <p class="form-note" id="slot-hint" hidden>Select a slot of your convenience.</p>
+            </div>
+            <div class="field full-width">
+                <p class="form-note" id="clash-note">A patient cannot have two appointments at the same time. Another appointment can be booked only if it is at least 15 minutes apart from the patient's existing appointments.</p>
             </div>
             <div class="form-actions">
                 <button type="submit" id="confirm-btn" disabled>Confirm appointment</button>
@@ -115,7 +118,9 @@
                     note.textContent = "Loading available dates...";
                     var current = ++requestId;
 
-                    fetch("{{ url_for('doctor_availability') }}?doctor_id=" + encodeURIComponent(doctorSelect.value))
+                    var patientId = document.getElementById("patient_id").value;
+                    fetch("{{ url_for('doctor_availability') }}?doctor_id=" + encodeURIComponent(doctorSelect.value) +
+                          (patientId ? "&patient_id=" + encodeURIComponent(patientId) : ""))
                         .then(function (res) { return res.json(); })
                         .then(function (data) {
                             if (current !== requestId) { return; }
@@ -127,7 +132,8 @@
                                 fill(dateSelect, "No dates available", []);
                                 return;
                             }
-                            note.textContent = "Available: " + (opt.dataset.label || "") + ". Booked slots are not shown.";
+                            note.textContent = "Available: " + (opt.dataset.label || "") + ". Booked slots are not shown." +
+                                (data.hidden_for_patient ? " Slots that clash with this patient's other appointments are hidden (15-minute gap needed)." : "");
                             fill(dateSelect, "Choose a date", availability);
                             dateSelect.value = availability[0].value;   // earliest available date
                             refreshTimes();
@@ -137,6 +143,7 @@
                         });
                 }
 
+                window.reloadAvailability = function () { if (doctorSelect.value) { loadDoctor(); } };
                 doctorSelect.addEventListener("change", loadDoctor);
                 dateSelect.addEventListener("change", refreshTimes);
                 timeSelect.addEventListener("change", function () { window.updateConfirm(); });
@@ -161,8 +168,10 @@
                 };
 
                 function setPatient(id) {
+                    var changed = (hidden.value || "") !== (id || "");
                     hidden.value = id || "";
                     window.updateConfirm();
+                    if (changed && window.reloadAvailability) { window.reloadAvailability(); }
                 }
 
                 function ageText(p) {
