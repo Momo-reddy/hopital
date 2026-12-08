@@ -5,8 +5,8 @@ CREATE TABLE IF NOT EXISTS patients (
     age INT NOT NULL,
     age_months INT NULL,
     gender VARCHAR(20) NOT NULL,
-    phone VARCHAR(15) NOT NULL
-);
+    phone VARCHAR(15) NOT NULL UNIQUE
+) AUTO_ID_CACHE = 1;
 
 CREATE TABLE IF NOT EXISTS doctors (
     doctor_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS doctors (
     available_days VARCHAR(50),
     start_time TIME,
     end_time TIME
-);
+) AUTO_ID_CACHE = 1;
 
 CREATE TABLE IF NOT EXISTS appointments (
     appointment_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS appointments (
     attendance VARCHAR(20) NOT NULL DEFAULT 'Pending',
     FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
     FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE
-);
+) AUTO_ID_CACHE = 1;
 
 INSERT INTO doctors (name, specialization, phone, available_days, start_time, end_time)
 SELECT 'Dr. Anil Kumar', 'General Physician', '9876543210', 'Mon,Tue,Wed,Thu,Fri,Sat', '09:00:00', '13:00:00'

@@ -19,6 +19,7 @@ def get_db_connection():
         database=os.getenv("DB_NAME", "hospital_db")
     )
 
+PHONE_EXISTS_MESSAGE = "Patient record exists. A patient is already registered with this phone number."
 NAME_PATTERN = re.compile(r"^[A-Za-z]+( [A-Za-z]+)*$")
 
 
@@ -195,13 +196,33 @@ def register():
 
         db = get_db_connection()
         cursor = db.cursor()
+
+        # Only the phone number must be unique; every other field may repeat.
         cursor.execute(
-            "INSERT INTO patients (name, age, age_months, gender, phone) VALUES (%s, %s, %s, %s, %s)",
-            (name, age, age_months, gender, phone)
+            """SELECT 1 FROM patients
+               WHERE REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', '') = %s
+               LIMIT 1""",
+            (phone,)
         )
-        db.commit()
+        exists = cursor.fetchone() is not None
+
+        if not exists:
+            try:
+                cursor.execute(
+                    "INSERT INTO patients (name, age, age_months, gender, phone) VALUES (%s, %s, %s, %s, %s)",
+                    (name, age, age_months, gender, phone)
+                )
+                db.commit()
+            except mysql.connector.IntegrityError:
+                # Someone registered the same phone number a moment ago
+                db.rollback()
+                exists = True
+
         cursor.close()
         db.close()
+
+        if exists:
+            return render_template("register.html", errors=[PHONE_EXISTS_MESSAGE], form=request.form)
 
         flash("Patient registered successfully!")
         return redirect(url_for("register"))
