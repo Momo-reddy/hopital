@@ -59,6 +59,7 @@
                 <select id="time" name="time" required disabled>
                     <option value="">Choose a date first</option>
                 </select>
+                <p class="form-note" id="slot-hint" hidden>Select a slot of your convenience.</p>
             </div>
             <div class="form-actions">
                 <button type="submit" id="confirm-btn" disabled>Confirm appointment</button>
@@ -92,11 +93,13 @@
 
                 function refreshTimes() {
                     var day = availability.filter(function (d) { return d.value === dateSelect.value; })[0];
+                    var hint = document.getElementById("slot-hint");
                     if (!day) {
                         fill(timeSelect, "Choose a date first", []);
+                        hint.hidden = true;
                     } else {
-                        fill(timeSelect, "Choose a time slot", day.slots);
-                        timeSelect.value = day.slots[0].value;   // earliest free slot
+                        fill(timeSelect, "Select a slot of your convenience", day.slots);
+                        hint.hidden = false;
                     }
                     window.updateConfirm();
                 }
