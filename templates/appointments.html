@@ -8,7 +8,7 @@
         <div>
             <p class="eyebrow dark">Schedule</p>
             <h1>Appointments</h1>
-            <p>Review upcoming bookings and keep the clinic schedule accurate.</p>
+            <p>Review upcoming bookings. Mark each one as attended or missed to move it to the patient's history.</p>
         </div>
         <a class="button-link" href="{{ url_for('appointment') }}">New appointment</a>
     </div>
@@ -31,7 +31,6 @@
                     <th scope="col">Specialisation</th>
                     <th scope="col">Date</th>
                     <th scope="col">Time</th>
-                    <th scope="col">Status</th>
                     <th scope="col">Action</th>
                 </tr>
             </thead>
@@ -44,35 +43,16 @@
                     <td>{{ appointment.appointment_date }}</td>
                     <td>{{ appointment.appointment_time }}</td>
                     <td>
-                        {% if appointment.attendance == 'Attended' %}
-                            <span class="badge badge-attended">Attended</span>
-                        {% elif appointment.attendance == 'Did not attend' %}
-                            <span class="badge badge-missed">Did not attend</span>
-                        {% else %}
-                            <span class="badge badge-pending">Pending</span>
-                        {% endif %}
-                    </td>
-                    <td>
                       <div class="actions-cell">
                         {% set mark_url = url_for('mark_attendance', appointment_id=appointment.appointment_id) %}
-                        {% if appointment.attendance != 'Attended' %}
                         <form class="cancel-form" method="POST" action="{{ mark_url }}">
                             <input type="hidden" name="status" value="Attended">
                             <button class="mark attended" type="submit">Attended</button>
                         </form>
-                        {% endif %}
-                        {% if appointment.attendance != 'Did not attend' %}
                         <form class="cancel-form" method="POST" action="{{ mark_url }}">
                             <input type="hidden" name="status" value="Did not attend">
                             <button class="mark missed" type="submit">Didn't attend</button>
                         </form>
-                        {% endif %}
-                        {% if appointment.attendance != 'Pending' %}
-                        <form class="cancel-form" method="POST" action="{{ mark_url }}">
-                            <input type="hidden" name="status" value="Pending">
-                            <button class="mark undo" type="submit">Undo</button>
-                        </form>
-                        {% endif %}
                         <form class="cancel-form" method="POST" action="{{ url_for('cancel_appointment', appointment_id=appointment.appointment_id) }}">
                             <button class="cancel" type="submit">Cancel</button>
                         </form>
@@ -86,7 +66,7 @@
     {% else %}
     <div class="empty-state">
         <strong>No appointments scheduled</strong>
-        When a patient is booked, the appointment will appear here.
+        Upcoming appointments appear here. Once marked attended or missed, they move to the patient's appointment history (Search page).
     </div>
     {% endif %}
 </section>

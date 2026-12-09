@@ -405,6 +405,7 @@ def appointments():
         FROM appointments a
         JOIN patients p ON a.patient_id = p.patient_id
         JOIN doctors d ON a.doctor_id = d.doctor_id
+        WHERE COALESCE(a.attendance, 'Pending') = 'Pending'
         ORDER BY a.appointment_date, a.appointment_time
     """)
 
@@ -440,7 +441,7 @@ def mark_attendance(appointment_id):
     if status == "Pending":
         flash("Attendance reset to pending.")
     else:
-        flash(f"Marked as: {status}.")
+        flash(f"Marked as: {status}. The appointment has moved to the patient's appointment history.")
     return redirect(url_for("appointments"))
 
 
