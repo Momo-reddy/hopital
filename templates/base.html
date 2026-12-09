@@ -19,7 +19,7 @@
             </a>
 
             <div class="site-nav">
-                <a class="{{ 'active' if request.path == '/' else '' }}" href="{{ url_for('index') }}">Home</a>
+                <a class="{{ 'active' if request.path == '/home' else '' }}" href="{{ url_for('index') }}">Home</a>
                 <a class="{{ 'active' if request.path == '/register' else '' }}" href="{{ url_for('register') }}">Patients</a>
                 <a class="{{ 'active' if request.path == '/doctors' else '' }}" href="{{ url_for('doctors') }}">Doctors</a>
                 <a class="{{ 'active' if request.path == '/appointments' else '' }}" href="{{ url_for('appointments') }}">Appointments</a>
